@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>推广概览 - 建议提示条</title>
+    <!-- React Grab - 用于选择页面元素并提供给AI助手 -->
+    <script
+        src="//unpkg.com/react-grab/dist/index.global.js"
+        crossorigin="anonymous"
+        data-enabled="true"
+    ></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background:  #f7f7f7;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            color: rgba(0, 0, 0, 0.9);
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 32px;
+            max-width: 836px;
+            width: 100%;
+        }
+
+        /* 标题栏 */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            height: 24px;
+        }
+
+        .title {
+            font-size: 17px;
+            font-weight: 500;
+            line-height: 24px;
+            color: rgba(0, 0, 0, 0.9);
+        }
+
+        .time-selector {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 8px 4px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .time-selector:hover {
+            background: rgba(0, 0, 0, 0.05);
+        }
+
+        .time-selector span {
+            font-size: 14px;
+            line-height: 20px;
+            color: rgba(0, 0, 0, 0.9);
+        }
+
+        .arrow-icon {
+            width: 10px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .arrow-icon::after {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-right: 1.5px solid rgba(0, 0, 0, 0.5);
+            border-bottom: 1.5px solid rgba(0, 0, 0, 0.5);
+            transform: rotate(45deg) translateY(-2.5px);
+        }
+
+        /* 数据展示区域 */
+        .stats-container {
+            display: flex;
+            height: 76px;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .stat-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            line-height: 20px;
+            color: rgba(0, 0, 0, 0.9);
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            line-height: 34px;
+            font-weight: 500;
+            color: rgba(0, 0, 0, 0.9);
+            text-align: center;
+            white-space: pre-wrap;
+        }
+
+        /* 提示条容器 */
+        .suggestion-wrapper {
+            position: relative;
+            width: 772px;
+            max-width: 100%;
+            cursor: pointer;
+        }
+        
+        .suggestion-container {
+            background: #f7f7f7;
+            border-radius: 8px;
+            padding: 10px 16px;
+            width: 100%;
+            height: 44px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            position: relative;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .suggestion-container:hover {
+            background: linear-gradient(90deg, rgba(0, 0, 0, 0.03) 0%, rgba(0, 0, 0, 0.03) 100%), 
+                        linear-gradient(90deg, rgba(247, 247, 247, 1) 0%, rgba(247, 247, 247, 1) 100%);
+        }
+
+        .suggestion-scroller {
+            position: relative;
+            flex: 1;
+            height: 24px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .suggestion-list {
+            display: flex;
+            flex-direction: column;
+            transform: translateY(0);
+            transition: transform 0.5s ease;
+            will-change: transform;
+        }
+
+        .suggestion-item {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            height: 24px;
+            flex: none;
+            cursor: pointer;
+        }
+
+        .dot-badge {
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            border: 3px solid;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+
+        .dot-badge.green {
+            background: #0ab8a6;
+            border-color: rgba(10, 184, 166, 0.1);
+        }
+
+        .dot-badge.orange {
+            background: #fa9d3b;
+            border-color: rgba(250, 157, 59, 0.1);
+        }
+
+        .dot-badge.red {
+            background: #fa5151;
+            border-color: rgba(250, 81, 81, 0.1);
+        }
+
+        .suggestion-content {
+            display: flex;
+            flex: 1;
+            gap: 8px;
+            align-items: center;
+            font-size: 14px;
+            line-height: 20px;
+            min-width: 0;
+            cursor: pointer;
+        }
+
+        .suggestion-text {
+            color: rgba(0, 0, 0, 0.9);
+            flex-shrink: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            transition: color 0.3s ease;
+            cursor: pointer;
+        }
+
+        .suggestion-item.active .suggestion-text {
+            color: rgba(0, 0, 0, 0.9);
+        }
+
+        .suggestion-action {
+            color: #576B95;
+            cursor: pointer;
+            flex-shrink: 0;
+            white-space: nowrap;
+            transition: opacity 0.2s ease;
+        }
+
+        .suggestion-action:hover {
+            opacity: 0.8;
+        }
+
+        .suggestion-count {
+            font-size: 14px;
+            line-height: 20px;
+            color: rgba(0, 0, 0, 0.9);
+            flex-shrink: 0;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        /* Popover样式 */
+        .popover {
+            position: absolute;
+            left: 50%;
+            top: calc(100% + 8px);
+            transform: translateX(-50%);
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .popover.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .popover-apex {
+            width: 24px;
+            height: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            position: relative;
+            margin: 0 auto;
+        }
+
+        .popover-apex::after {
+            content: '';
+            width: 0;
+            height: 0;
+            border-left: 12px solid transparent;
+            border-right: 12px solid transparent;
+            border-bottom: 8px solid white;
+            filter: drop-shadow(0px -1px 2px rgba(0, 0, 0, 0.08));
+        }
+
+        .popover-content {
+            background: white;
+            border-radius: 12px;
+            width: 772px;
+            max-height: 252px;
+            overflow-y: auto;
+            box-shadow: 0px 2px 8px 0px rgba(0, 0, 0, 0.15);
+        }
+
+        .popover-item {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+            cursor: pointer;
+        }
+
+        .popover-item:last-child {
+            border-bottom: none;
+        }
+
+        .popover-item:hover {
+            background: rgba(0, 0, 0, 0.02);
+        }
+
+        .popover-content-text {
+            display: flex;
+            flex: 1;
+            gap: 8px;
+            align-items: center;
+            font-size: 14px;
+            line-height: 20px;
+            cursor: pointer;
+        }
+
+        .popover-text {
+            color: rgba(0, 0, 0, 0.9);
+            cursor: pointer;
+        }
+
+        /* 响应式 */
+        @media (max-width: 868px) {
+            .card {
+                padding: 24px;
+            }
+            
+            .suggestion-container,
+            .popover-content {
+                width: 100%;
+            }
+
+            .stats-container {
+                flex-wrap: wrap;
+                height: auto;
+                gap: 16px;
+            }
+
+            .stat-item {
+                min-width: 48%;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .stat-item {
+                min-width: 100%;
+            }
+        }
+
+        /* 滚动条样式 */
+        .popover-content::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .popover-content::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .popover-content::-webkit-scrollbar-thumb {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 2px;
+        }
+
+        .popover-content::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        /* 模态框样式 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .modal-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-dialog {
+            background: white;
+            border-radius: 12px;
+            padding: 32px;
+            max-width: 480px;
+            width: calc(100% - 40px);
+            max-height: calc(100vh - 80px);
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+            transform: scale(0.9);
+            transition: transform 0.3s ease;
+        }
+
+        .modal-overlay.show .modal-dialog {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            display: flex;
+            gap: 16px;
+            align-items: flex-start;
+        }
+
+        .modal-title-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .modal-title {
+            font-family: 'PingFang SC', sans-serif;
+            font-size: 20px;
+            font-weight: 500;
+            line-height: 28px;
+            color: rgba(0, 0, 0, 0.9);
+        }
+
+        .modal-subtitle {
+            font-family: 'PingFang SC', sans-serif;
+            font-size: 14px;
+            line-height: 20px;
+            color: rgba(0, 0, 0, 0.55);
+        }
+
+        .modal-close {
+            width: 24px;
+            height: 24px;
+            flex-shrink: 0;
+            cursor: pointer;
+            position: relative;
+            opacity: 0.5;
+            transition: opacity 0.2s;
+        }
+
+        .modal-close:hover {
+            opacity: 1;
+        }
+
+        .modal-close::before,
+        .modal-close::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 16px;
+            height: 2px;
+            background: rgba(0, 0, 0, 0.9);
+            border-radius: 1px;
+        }
+
+        .modal-close::before {
+            transform: translate(-50%, -50%) rotate(45deg);
+        }
+
+        .modal-close::after {
+            transform: translate(-50%, -50%) rotate(-45deg);
+        }
+
+        .modal-body {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .product-item {
+            background: rgba(0, 0, 0, 0.03);
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            min-width: 0;
+            overflow: hidden;
+            cursor: pointer;
+            transition: background 0.2s ease;
+            user-select: none;
+        }
+
+        .product-item:hover {
+            background: rgba(0, 0, 0, 0.05);
+        }
+
+        .product-item:active {
+            background: rgba(0, 0, 0, 0.08);
+        }
+
+        .product-checkbox {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            border-radius: 4px;
+            background: #0ab8a6;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+        }
+
+        .product-checkbox.unchecked {
+            background: transparent;
+            border: 1px solid rgba(0, 0, 0, 0.3);
+        }
+
+        /* 选中状态的勾选图标 */
+        .product-checkbox::before {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%) scale(1);
+            width: 12px;
+            height: 12px;
+            background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2.5 6.5L4.5 8.5L9.5 3.5' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: contain;
+            opacity: 1;
+            transition: all 0.2s ease;
+        }
+
+        .product-checkbox.unchecked::before {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(0.5);
+        }
+
+        .product-content {
+            flex: 1;
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            min-width: 0;
+        }
+
+        .product-image {
+            width: 64px;
+            height: 64px;
+            border-radius: 4px;
+            object-fit: cover;
+            flex-shrink: 0;
+            background: #f0f0f0;
+            pointer-events: none;
+        }
+
+        .product-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .product-name {
+            font-family: 'PingFang SC', sans-serif;
+            font-size: 14px;
+            line-height: 20px;
+            color: rgba(0, 0, 0, 0.9);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            width: 100%;
+        }
+
+        .product-id {
+            font-family: 'PingFang SC', sans-serif;
+            font-size: 14px;
+            line-height: 20px;
+            color: rgba(0, 0, 0, 0.55);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .product-meta {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .product-meta-item {
+            font-family: 'PingFang SC', sans-serif;
+            font-size: 14px;
+            line-height: 20px;
+            color: rgba(0, 0, 0, 0.55);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .product-divider {
+            width: 0.5px;
+            height: 16px;
+            background: rgba(0, 0, 0, 0.05);
+            flex-shrink: 0;
+        }
+
+        .modal-footer {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+        }
+
+        .modal-btn {
+            padding: 8px 20px;
+            border-radius: 8px;
+            font-family: 'PingFang SC', sans-serif;
+            font-size: 17px;
+            font-weight: 500;
+            line-height: 24px;
+            text-align: center;
+            letter-spacing: 1px;
+            cursor: pointer;
+            border: none;
+            min-width: 120px;
+            transition: opacity 0.2s;
+        }
+
+        .modal-btn:hover {
+            opacity: 0.85;
+        }
+
+        .modal-btn-cancel {
+            background: rgba(0, 0, 0, 0.03);
+            color: rgba(0, 0, 0, 0.9);
+        }
+
+        .modal-btn-primary {
+            background: #0ab8a6;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <!-- 标题栏 -->
+        <div class="header">
+            <h1 class="title">推广概览</h1>
+            <div class="time-selector">
+                <span>今日</span>
+                <div class="arrow-icon"></div>
+            </div>
+        </div>
+
+        <!-- 数据统计 -->
+        <div class="stats-container">
+            <div class="stat-item">
+                <div class="stat-label">花费</div>
+                <div class="stat-value">¥8,888,888.88</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">成交金额</div>
+                <div class="stat-value">¥8,888,888.88</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">实际成交ROI</div>
+                <div class="stat-value">1.8</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">成交订单数</div>
+                <div class="stat-value">8,888,888</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">曝光</div>
+                <div class="stat-value">888,888,888</div>
+            </div>
+        </div>
+
+        <!-- 建议提示条 - 跑马灯效果 -->
+        <div class="suggestion-wrapper">
+        <div class="suggestion-container" id="suggestionContainer">
+            <div class="suggestion-scroller">
+                <div class="suggestion-list" id="suggestionList">
+                    <div class="suggestion-item" data-index="0">
+                        <div class="dot-badge green"></div>
+                        <div class="suggestion-content">
+                            <span class="suggestion-text">当前推广效果较好，建议提升日预算至 ¥2000.00</span>
+                            <span class="suggestion-action">一键采纳</span>
+                        </div>
+                    </div>
+                    <div class="suggestion-item" data-index="1">
+                        <div class="dot-badge green"></div>
+                        <div class="suggestion-content">
+                            <span class="suggestion-text">当前有3个趋势品未托管，建议托管</span>
+                            <span class="suggestion-action">查看商品</span>
+                        </div>
+                    </div>
+                    <div class="suggestion-item" data-index="2">
+                        <div class="dot-badge orange"></div>
+                        <div class="suggestion-content">
+                            <span class="suggestion-text">商品（名称：NIKE正品..、ID:213131）的出价过低，建议进行预算提高</span>
+                            <span class="suggestion-action">一键采纳</span>
+                        </div>
+                    </div>
+                    <div class="suggestion-item" data-index="3">
+                        <div class="dot-badge orange"></div>
+                        <div class="suggestion-content">
+                            <span class="suggestion-text">当前推广品数量较少，建议添加更多商品</span>
+                            <span class="suggestion-action">去添加</span>
+                        </div>
+                    </div>
+                    <div class="suggestion-item" data-index="4">
+                        <div class="dot-badge red"></div>
+                        <div class="suggestion-content">
+                            <span class="suggestion-text">检测2个潜力爆品未开启推广，建议开始推广</span>
+                            <span class="suggestion-action">一键开启</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="suggestion-count">1/5</div>
+        </div>
+        
+        <!-- Popover弹出层 -->
+        <div class="popover" id="popover">
+            <div class="popover-apex"></div>
+            <div class="popover-content">
+                <div class="popover-item">
+                    <div class="dot-badge green"></div>
+                    <div class="popover-content-text">
+                        <span class="popover-text">当前推广效果较好，建议提升日预算至 ¥2000.00</span>
+                        <span class="suggestion-action">一键采纳</span>
+                    </div>
+                </div>
+                <div class="popover-item">
+                    <div class="dot-badge green"></div>
+                    <div class="popover-content-text">
+                        <span class="popover-text">当前有3个趋势品未托管，建议托管</span>
+                        <span class="suggestion-action">查看商品</span>
+                    </div>
+                </div>
+                <div class="popover-item">
+                    <div class="dot-badge orange"></div>
+                    <div class="popover-content-text">
+                        <span class="popover-text">商品（名称：NIKE正品..、ID:213131）的出价过低，建议进行预算提高</span>
+                        <span class="suggestion-action">一键采纳</span>
+                    </div>
+                </div>
+                <div class="popover-item">
+                    <div class="dot-badge orange"></div>
+                    <div class="popover-content-text">
+                        <span class="popover-text">当前推广品数量较少，建议添加更多商品</span>
+                        <span class="suggestion-action">去添加</span>
+                    </div>
+                </div>
+                <div class="popover-item">
+                    <div class="dot-badge red"></div>
+                    <div class="popover-content-text">
+                        <span class="popover-text">检测2个潜力爆品未开启推广，建议开始推广</span>
+                        <span class="suggestion-action">一键开启</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <!-- 模态框 -->
+    <div class="modal-overlay" id="productModal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <div class="modal-title-content">
+                    <div class="modal-title">有3个商品为热搜品，你可尝试投放</div>
+                    <div class="modal-subtitle">近7日受到用户搜索量上涨的商品，建议紧跟趋势进行推广</div>
+                </div>
+                <div class="modal-close" id="modalClose"></div>
+            </div>
+
+            <div class="modal-body">
+                <div class="product-item">
+                    <div class="product-checkbox"></div>
+                    <div class="product-content">
+                        <img src="img/jimeng-2025-07-07-1357-展示产品与精致的木质或大理石桌面搭配，镜头从顶部慢慢推向瓶身，突出瓶身的光滑质感.png" alt="商品图片" class="product-image">
+                        <div class="product-info">
+                            <div class="product-name">清爽防晒乳液轻薄保湿隔离紫外线美白修护肌肤</div>
+                            <div class="product-id">ID：914728530</div>
+                            <div class="product-meta">
+                                <span class="product-meta-item">价格：¥299.00</span>
+                                <div class="product-divider"></div>
+                                <span class="product-meta-item">销量：563</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="product-item">
+                    <div class="product-checkbox"></div>
+                    <div class="product-content">
+                        <img src="img/jimeng-2025-07-07-1653-采用仰视镜头展示产品，背后是柔和的自然光照射，突出简洁的设计和清新的氛围.png" alt="商品图片" class="product-image">
+                        <div class="product-info">
+                            <div class="product-name">清爽防晒乳液轻薄保湿隔离紫外线美白修护肌肤</div>
+                            <div class="product-id">ID：914728530</div>
+                            <div class="product-meta">
+                                <span class="product-meta-item">价格：¥299.00</span>
+                                <div class="product-divider"></div>
+                                <span class="product-meta-item">销量：563</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="product-item">
+                    <div class="product-checkbox"></div>
+                    <div class="product-content">
+                        <img src="img/jimeng-2025-07-07-2333-以略微倾斜的俯视角度拍摄，产品周围围绕着柑橘类水果，展现自然与清新的主题.png" alt="商品图片" class="product-image">
+                        <div class="product-info">
+                            <div class="product-name">清爽防晒乳液轻薄保湿隔离紫外线美白修护肌肤</div>
+                            <div class="product-id">ID：914728530</div>
+                            <div class="product-meta">
+                                <span class="product-meta-item">价格：¥299.00</span>
+                                <div class="product-divider"></div>
+                                <span class="product-meta-item">销量：563</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="modal-btn modal-btn-cancel" id="modalCancel">暂不托管</button>
+                <button class="modal-btn modal-btn-primary" id="modalConfirm">去托管</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 跑马灯轮播逻辑
+        const suggestionContainer = document.getElementById('suggestionContainer');
+        const suggestionList = document.getElementById('suggestionList');
+        const popover = document.getElementById('popover');
+
+        const items = suggestionList ? Array.from(suggestionList.querySelectorAll('.suggestion-item')) : [];
+        const totalItems = items.length;
+        const suggestionCountElement = suggestionContainer ? suggestionContainer.querySelector('.suggestion-count') : null;
+        let currentIndex = 0;
+        let carouselTimer = null;
+        let animationFallbackTimer = null;
+        let itemHeight = 0;
+        let isAnimating = false;
+        let isPopoverVisible = false;
+
+        if (suggestionList && totalItems > 1) {
+            const firstClone = items[0].cloneNode(true);
+            firstClone.setAttribute('data-clone', 'true');
+            suggestionList.appendChild(firstClone);
+        }
+
+        function updateActive(index) {
+            if (!items.length) {
+                if (suggestionCountElement) {
+                    suggestionCountElement.textContent = '0/0';
+                }
+                return;
+            }
+
+            const normalizedIndex = ((index % totalItems) + totalItems) % totalItems;
+
+            items.forEach((item, i) => {
+                item.classList.toggle('active', i === normalizedIndex);
+            });
+
+            if (suggestionCountElement) {
+                suggestionCountElement.textContent = `${normalizedIndex + 1}/${totalItems}`;
+            }
+        }
+
+        function ensureItemHeight() {
+            if (!items.length) return;
+            if (itemHeight === 0) {
+                itemHeight = items[0].offsetHeight;
+            }
+        }
+
+        function recalcHeight() {
+            if (!suggestionList || !items.length) return;
+            itemHeight = items[0].offsetHeight;
+            suggestionList.style.transition = 'none';
+            suggestionList.style.transform = `translateY(-${currentIndex * itemHeight}px)`;
+            // 强制重绘让后续 transition 生效
+            void suggestionList.offsetHeight;
+            suggestionList.style.transition = 'transform 0.5s ease';
+        }
+
+        let nextItem = function nextItem() {
+            if (!suggestionList || totalItems <= 1 || isAnimating) return;
+            if (itemHeight === 0) {
+                recalcHeight();
+            }
+            isAnimating = true;
+            currentIndex += 1;
+            updateActive(currentIndex);
+            suggestionList.style.transition = 'transform 0.5s ease';
+            suggestionList.style.transform = `translateY(-${currentIndex * itemHeight}px)`;
+
+            if (animationFallbackTimer) {
+                clearTimeout(animationFallbackTimer);
+            }
+            animationFallbackTimer = setTimeout(() => {
+                if (!isAnimating) {
+                    return;
+                }
+                completeAnimation();
+            }, 600);
+        };
+
+        function completeAnimation() {
+            if (!suggestionList) return;
+            ensureItemHeight();
+
+            suggestionList.style.transition = 'none';
+            if (currentIndex >= totalItems) {
+                suggestionList.style.transform = 'translateY(0)';
+                currentIndex = 0;
+            } else {
+                suggestionList.style.transform = `translateY(-${currentIndex * itemHeight}px)`;
+            }
+            void suggestionList.offsetHeight;
+            suggestionList.style.transition = 'transform 0.5s ease';
+
+            updateActive(currentIndex);
+            isAnimating = false;
+
+            if (animationFallbackTimer) {
+                clearTimeout(animationFallbackTimer);
+                animationFallbackTimer = null;
+            }
+        }
+
+        function startCarousel(immediate = false) {
+            if (isPopoverVisible) {
+                return;
+            }
+            if (!suggestionList || totalItems <= 1) {
+                updateActive(0);
+                return;
+            }
+            stopCarousel();
+            updateActive(currentIndex);
+            carouselTimer = setInterval(nextItem, 2000); // 每2秒切换
+            if (immediate) {
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        nextItem();
+                    });
+                });
+            }
+        }
+
+        function stopCarousel() {
+            completeAnimation();
+            if (carouselTimer) {
+                clearInterval(carouselTimer);
+                carouselTimer = null;
+            }
+            if (animationFallbackTimer) {
+                clearTimeout(animationFallbackTimer);
+                animationFallbackTimer = null;
+            }
+        }
+
+        if (suggestionList && items.length) {
+            recalcHeight();
+            updateActive(currentIndex);
+        }
+
+        if (suggestionList) {
+            suggestionList.addEventListener('transitionend', function(event) {
+                if (event.propertyName !== 'transform') return;
+
+                completeAnimation();
+            });
+        }
+
+        window.addEventListener('resize', recalcHeight);
+        window.addEventListener('load', recalcHeight);
+
+        // Popover显示/隐藏逻辑
+
+        suggestionContainer.addEventListener('mouseenter', function() {
+            stopCarousel();
+        });
+
+        suggestionContainer.addEventListener('mouseleave', function() {
+            if (!isPopoverVisible) {
+                startCarousel(true);
+            }
+        });
+
+        suggestionContainer.addEventListener('click', function(e) {
+            // 如果点击的是任何操作按钮，不处理popover的切换
+            if (e.target.classList.contains('suggestion-action')) {
+                console.log('点击了操作按钮，不切换popover');
+                return; // 不阻止事件，让其他处理器处理
+            }
+            
+            e.stopPropagation();
+            isPopoverVisible = !isPopoverVisible;
+            
+            if (isPopoverVisible) {
+                popover.classList.add('show');
+                stopCarousel(); // 点击后停止轮播
+            } else {
+                popover.classList.remove('show');
+                startCarousel(true); // 关闭后重新开始轮播
+            }
+        });
+
+        // 点击页面其他区域关闭popover
+        document.addEventListener('click', function(e) {
+            if (isPopoverVisible && !popover.contains(e.target)) {
+                popover.classList.remove('show');
+                isPopoverVisible = false;
+                startCarousel(true);
+            }
+        });
+
+        // 观察popover的可见变化，展开时暂停滚动
+        const originalNextItem = nextItem;
+        nextItem = function wrappedNextItem() {
+            if (isPopoverVisible) {
+                return;
+            }
+            originalNextItem();
+        };
+
+        // 防止点击popover内部关闭
+        popover.addEventListener('click', function(e) {
+            // 检查是否点击了任何操作按钮
+            if (e.target.classList.contains('suggestion-action')) {
+                console.log('点击了popover中的操作按钮');
+                return; // 不阻止事件，让按钮的处理器处理
+            }
+            e.stopPropagation();
+        });
+
+        // 初始化
+        startCarousel(true);
+
+        // 页面可见性变化时控制轮播
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                stopCarousel();
+            } else {
+                if (!isPopoverVisible) {
+                    startCarousel(true);
+                }
+            }
+        });
+
+        // 模态框逻辑
+        const modalOverlay = document.getElementById('productModal');
+        const modalCloseBtn = document.getElementById('modalClose');
+        const modalCancelBtn = document.getElementById('modalCancel');
+        const modalConfirmBtn = document.getElementById('modalConfirm');
+        let isModalVisible = false;
+
+        // 调试：检查模态框元素是否存在
+        console.log('模态框元素:', modalOverlay ? '已找到' : '未找到');
+
+        // 打开模态框
+        function openModal() {
+            console.log('正在打开模态框...');
+            isModalVisible = true;
+            modalOverlay.classList.add('show');
+            stopCarousel(); // 停止轮播
+            document.body.style.overflow = 'hidden'; // 禁止背景滚动
+            
+            // 关闭popover
+            if (isPopoverVisible) {
+                popover.classList.remove('show');
+                isPopoverVisible = false;
+            }
+            console.log('模态框已打开');
+        }
+
+        // 关闭模态框
+        function closeModal() {
+            isModalVisible = false;
+            modalOverlay.classList.remove('show');
+            document.body.style.overflow = ''; // 恢复滚动
+            if (!isPopoverVisible) {
+                startCarousel(true); // 恢复轮播
+            }
+        }
+
+        // 点击关闭按钮
+        if (modalCloseBtn) {
+            modalCloseBtn.addEventListener('click', closeModal);
+        }
+
+        // 点击取消按钮
+        if (modalCancelBtn) {
+            modalCancelBtn.addEventListener('click', closeModal);
+        }
+
+        // 点击蒙层关闭
+        if (modalOverlay) {
+            modalOverlay.addEventListener('click', function(e) {
+                if (e.target === modalOverlay) {
+                    closeModal();
+                }
+            });
+        }
+
+        // 点击确认按钮
+        if (modalConfirmBtn) {
+            modalConfirmBtn.addEventListener('click', function() {
+                // 获取选中的商品
+                const checkboxes = document.querySelectorAll('.product-checkbox:not(.unchecked)');
+                console.log('选中了', checkboxes.length, '个商品');
+                // 这里可以添加实际的托管逻辑
+                closeModal();
+            });
+        }
+
+        // 为所有"查看商品"按钮添加点击事件 - 使用委托方式
+        function attachViewProductHandlers() {
+            const allActions = document.querySelectorAll('.suggestion-action');
+            console.log('找到', allActions.length, '个操作按钮');
+            
+            allActions.forEach(function(btn) {
+                if (btn.textContent.trim() === '查看商品') {
+                    console.log('为查看商品按钮绑定事件');
+                    // 移除旧的事件监听器（如果有）
+                    btn.removeEventListener('click', handleViewProductClick);
+                    // 添加新的事件监听器
+                    btn.addEventListener('click', handleViewProductClick);
+                }
+            });
+        }
+        
+        function handleViewProductClick(e) {
+            console.log('点击了查看商品按钮');
+            e.preventDefault();
+            e.stopPropagation();
+            openModal();
+        }
+        
+        // 页面加载后立即绑定
+        attachViewProductHandlers();
+        
+        // 也监听整个文档以防万一
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('suggestion-action') && 
+                e.target.textContent.trim() === '查看商品') {
+                console.log('通过委托捕获到查看商品点击');
+                e.preventDefault();
+                e.stopPropagation();
+                openModal();
+            }
+        }, true);
+
+        // 复选框切换 - 点击整个卡片
+        document.addEventListener('click', function(e) {
+            // 检查是否点击了product-item或其内部元素
+            const productItem = e.target.closest('.product-item');
+            if (productItem) {
+                const checkbox = productItem.querySelector('.product-checkbox');
+                if (checkbox) {
+                    checkbox.classList.toggle('unchecked');
+                }
+            }
+        });
+
+        // ESC键关闭模态框
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && isModalVisible) {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>
